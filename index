@@ -55,7 +55,7 @@
       --font-scale: 1;
     }
 
-    * {
+    *, *::before, *::after {
       box-sizing: border-box;
     }
 
@@ -664,6 +664,13 @@
         linear-gradient(115deg, rgba(15, 27, 49, .97), rgba(17, 39, 67, .90) 58%, rgba(24, 38, 65, .94));
       border: 1px solid rgba(251, 191, 36, .42);
       box-shadow: 0 24px 60px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.09);
+      color: #f8fafc;
+    }
+
+    [data-theme="light"] .hero-bar {
+      background:
+        linear-gradient(115deg, rgba(255, 255, 255, .98), rgba(241, 245, 249, .96) 58%, rgba(226, 232, 240, .95));
+      color: var(--text);
     }
 
     .hero-bar::before {
@@ -1091,6 +1098,7 @@
             </select>
           </div>
           <button type="submit" class="btn-cyan">Simpan &amp; Lanjutkan Progres</button>
+          <div id="identity-feedback" class="feedback-msg feedback-ok" style="display:none;"></div>
         </form>
       </div>
     </section>
@@ -1183,6 +1191,7 @@
         </div>
 
         <div class="sim-readout" id="sim-readout"></div>
+        <div id="explore-feedback" class="feedback-msg feedback-ok" style="display:none;"></div>
       </div>
     </section>
 
@@ -1279,6 +1288,7 @@
             <textarea id="txt-reflection" rows="4" placeholder="Contoh: Saya sudah paham arah garis gaya magnet U ke S. Simulasi animasi dan kompas paling membantu saya belajar."></textarea>
           </div>
           <button type="button" class="btn-cyan" id="btn-save-reflection">Simpan Refleksi</button>
+          <div id="reflection-feedback" class="feedback-msg feedback-ok" style="display:none;"></div>
         </div>
       </div>
 
@@ -1292,6 +1302,15 @@
           <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
             <button type="button" class="btn-ghost btn-sm" id="btn-toggle-teacher">Buka / Kunci Panel Guru</button>
             <button type="button" class="btn-gold btn-sm" id="btn-export-csv">Unduh Rekap CSV</button>
+          </div>
+        </div>
+
+        <div id="teacher-pin-box" style="display:none; margin-top:0.85rem;" class="callout-gold">
+          <label for="inp-teacher-pin" style="display:block; font-weight:700; margin-bottom:0.4rem;">Masukkan Kode Akses Guru (default: GURU2026):</label>
+          <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center;">
+            <input type="password" id="inp-teacher-pin" placeholder="GURU2026" style="padding:0.45rem 0.7rem; border-radius:8px; border:1px solid var(--border); background:var(--input-bg); color:var(--text);" />
+            <button type="button" class="btn-gold btn-sm" id="btn-confirm-pin">Masuk Panel Guru</button>
+            <button type="button" class="btn-ghost btn-sm" id="btn-cancel-pin">Batal</button>
           </div>
         </div>
 
@@ -1600,6 +1619,10 @@
     const STORAGE_KEY = "LAB_MEDAN_MAGNET_MH_BLUEPRINT_V2";
     const VIEW_ORDER = ["home", "guide", "explore", "eval", "report", "about"];
 
+    function cloneObj(obj) {
+      return typeof structuredClone === "function" ? structuredClone(obj) : JSON.parse(JSON.stringify(obj));
+    }
+
     const DEFAULT_STATE = {
       activeView: "home",
       activeTopicId: "medan",
@@ -1641,10 +1664,10 @@
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return structuredClone(DEFAULT_STATE);
+        if (!raw) return cloneObj(DEFAULT_STATE);
         const parsed = JSON.parse(raw);
         return {
-          ...structuredClone(DEFAULT_STATE),
+          ...cloneObj(DEFAULT_STATE),
           ...parsed,
           user: { ...DEFAULT_STATE.user, ...(parsed.user || {}) },
           progress: { ...DEFAULT_STATE.progress, ...(parsed.progress || {}) },
@@ -1657,7 +1680,7 @@
         };
       } catch (e) {
         showError("Data lokal sebelumnya tidak dapat dibaca; sesi dimulai ulang dengan aman.");
-        return structuredClone(DEFAULT_STATE);
+        return cloneObj(DEFAULT_STATE);
       }
     }
 
@@ -2242,7 +2265,9 @@
         renderProgress();
         renderLkpdFields();
         beep(760, 90);
-        alert("Identitas sesi belajar tersimpan.");
+        const fb = document.getElementById("identity-feedback");
+        fb.style.display = "block";
+        fb.textContent = "Identitas sesi belajar tersimpan.";
       });
 
       document.getElementById("sel-magnet-b-orient").addEventListener("change", (e) => {
@@ -2276,7 +2301,9 @@
         saveState("Eksplorasi Selesai");
         renderProgress();
         beep(820, 100);
-        alert("Materi & simulasi ditandai selesai.");
+        const fb = document.getElementById("explore-feedback");
+        fb.style.display = "block";
+        fb.textContent = "Materi & simulasi ditandai selesai.";
       });
 
       document.getElementById("lkpd-form").addEventListener("submit", (e) => {
@@ -2359,28 +2386,44 @@
         saveState("Refleksi Tersimpan");
         renderReport();
         beep(720, 90);
-        alert("Refleksi peserta didik tersimpan.");
+        const fb = document.getElementById("reflection-feedback");
+        fb.style.display = "block";
+        fb.textContent = "Refleksi peserta didik tersimpan.";
       });
 
       document.getElementById("btn-toggle-teacher").addEventListener("click", () => {
         if (!STATE.teacherUnlocked) {
-          const pin = prompt("Masukkan kode akses guru (default: GURU2026):");
-          if (pin !== "GURU2026") {
-            showError("Kode akses panel guru tidak sesuai.");
-            return;
-          }
-          STATE.teacherUnlocked = true;
-        } else {
-          STATE.teacherUnlocked = false;
+          const pinBox = document.getElementById("teacher-pin-box");
+          pinBox.style.display = pinBox.style.display === "none" ? "block" : "none";
+          document.getElementById("inp-teacher-pin").focus();
+          return;
         }
+        STATE.teacherUnlocked = false;
         renderReport();
         saveState("Status Panel Guru Diperbarui");
+      });
+
+      document.getElementById("btn-confirm-pin").addEventListener("click", () => {
+        const pin = document.getElementById("inp-teacher-pin").value.trim();
+        if (pin !== "GURU2026") {
+          showError("Kode akses panel guru tidak sesuai.");
+          return;
+        }
+        STATE.teacherUnlocked = true;
+        document.getElementById("teacher-pin-box").style.display = "none";
+        document.getElementById("inp-teacher-pin").value = "";
+        renderReport();
+        saveState("Panel Guru Terbuka");
+      });
+
+      document.getElementById("btn-cancel-pin").addEventListener("click", () => {
+        document.getElementById("teacher-pin-box").style.display = "none";
+        document.getElementById("inp-teacher-pin").value = "";
       });
 
       document.getElementById("btn-export-csv").addEventListener("click", exportCSV);
 
       document.getElementById("btn-clear-history").addEventListener("click", () => {
-        if (!confirm("Hapus seluruh riwayat lokal pada perangkat ini?")) return;
         STATE.history = [];
         saveState("Riwayat Dihapus");
         renderReport();
